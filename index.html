@@ -18,6 +18,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <style>
 html,body{margin:0;height:100%;background:#0c0d0e;overflow:hidden}
 iframe{position:fixed;top:env(safe-area-inset-top,0);left:0;width:100%;height:calc(100% - env(safe-area-inset-top,0px));border:0;background:#0c0d0e}
@@ -27,7 +28,85 @@ iframe{position:fixed;top:env(safe-area-inset-top,0);left:0;width:100%;height:ca
 </head>
 <body>
 <iframe id="app" src="https://script.google.com/macros/s/AKfycbyXQBrc3cDm5AzQI5Kj4p8qTQRb5fVlS1jA4qumOcdk3tDNIdY_HuU521PKe77-5Mpk/exec" allow="clipboard-write; camera; geolocation" title="App Motosfera" onload="window.ok=1"></iframe>
+<div id="pdf" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:flex-end;justify-content:center;padding:16px;z-index:9" onclick="if(event.target===this)this.style.display='none'">
+  <div style="background:#16181a;border:1px solid #272a2d;border-radius:12px;padding:18px;width:100%;max-width:520px;display:flex;flex-direction:column;gap:12px;font:15px -apple-system,sans-serif;color:#eeece8">
+    <b style="font-size:18px;text-transform:uppercase;letter-spacing:.04em">CRLV pronto</b><small style="color:#8f9396"></small>
+    <a style="background:#ff7a1a;color:#140800;text-align:center;padding:14px;border-radius:9px;font-weight:600;text-decoration:none" href="#" target="_blank">Abrir / baixar PDF</a>
+    <button style="background:#212427;color:#eeece8;border:0;padding:13px;border-radius:9px;font:inherit" onclick="document.getElementById('pdf').style.display='none'">Fechar</button>
+  </div></div>
+<div id="notif" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:8;display:none;background:#16181a;border:1px solid #ff7a1a;border-radius:12px;padding:12px;font:14px -apple-system,sans-serif;color:#eeece8;box-shadow:0 6px 24px rgba(0,0,0,.5)">
+  <div style="display:flex;gap:10px;align-items:center">
+    <img src="icon-192.png" alt="" style="width:40px;height:40px;border-radius:8px">
+    <div style="flex:1"><b id="notifTit">Ativar notificações</b><br><span id="notifTxt" style="color:#8f9396;font-size:13px">Receba aviso de vencimento e recados da Motosfera.</span></div>
+  </div>
+  <div id="notifBotoes" style="display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:10px">
+    <button id="notifNao" style="background:#212427;color:#eeece8;border:0;border-radius:9px;padding:11px;font:inherit">Agora não</button>
+    <button id="notifSim" style="background:#ff7a1a;color:#140800;border:0;border-radius:9px;padding:11px;font:inherit;font-weight:600">Ativar</button>
+  </div>
+</div>
 <div id="aviso">Não carregou? <a href="https://script.google.com/macros/s/AKfycbyXQBrc3cDm5AzQI5Kj4p8qTQRb5fVlS1jA4qumOcdk3tDNIdY_HuU521PKe77-5Mpk/exec">Abrir o app</a></div>
-<script>setTimeout(function(){if(!window.ok)document.getElementById('aviso').style.display='block'},15000);</script>
+<script>
+setTimeout(function(){if(!window.ok)document.getElementById('aviso').style.display='block'},15000);
+window.addEventListener('message',function(e){
+  var d=e.data; if(!d||d.mf!=='pdf') return;
+  try{ e.source.postMessage({mf:'pdf-ok'},'*'); }catch(x){}
+  var bin=atob(d.b64), u=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+  var url=URL.createObjectURL(new Blob([u],{type:'application/pdf'}));
+  var f=document.getElementById('pdf'); f.querySelector('a').href=url; f.querySelector('a').setAttribute('download',d.nome);
+  f.querySelector('small').textContent=d.nome; f.style.display='flex';
+});
+</script>
+<script>
+window.OneSignalDeferred = window.OneSignalDeferred || [];
+var mfIniciado = false, mfCpf = '', mfVer = 'p2';
+function mfBanner(modo, txt){
+  var n = document.getElementById('notif');
+  if (!modo) { n.style.display = 'none'; return; }
+  document.getElementById('notifTit').textContent = modo === 'erro' ? 'Notificações' : 'Ativar notificações';
+  document.getElementById('notifTxt').textContent = txt || 'Receba aviso de vencimento e recados da Motosfera.';
+  document.getElementById('notifSim').style.display = modo === 'erro' ? 'none' : '';
+  document.getElementById('notifNao').textContent = modo === 'erro' ? 'Fechar' : 'Agora não';
+  document.getElementById('notifBotoes').style.gridTemplateColumns = modo === 'erro' ? '1fr' : '1fr 2fr';
+  n.style.display = 'block';
+}
+function mfErro(etapa, x){ mfBanner('erro', etapa + ': ' + ((x && (x.message || x)) || 'falhou') + ' (' + mfVer + ')'); }
+function mfStandalone(){ return window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
+document.getElementById('notifNao').onclick = function(){
+  var erro = document.getElementById('notifSim').style.display === 'none';
+  mfBanner(false);
+  if (!erro) try{ localStorage.setItem('mf_notif_adiado', String(Date.now())); }catch(e){}
+};
+document.getElementById('notifSim').onclick = function(){
+  mfBanner(false);
+  if (!window.OneSignal) { mfErro('Carregar OneSignal', 'script não carregou'); return; }
+  OneSignal.Notifications.requestPermission().then(function(){
+    if (!OneSignal.Notifications.permission) { mfErro('Permissão', 'não foi permitida. Ajustes > Notificações > Motosfera'); return; }
+    return OneSignal.login(mfCpf).then(function(){ mfBanner('erro', 'Pronto! Notificações ativadas neste celular. (' + mfVer + ')'); });
+  }).catch(function(x){ mfErro('Ativar', x); });
+};
+window.addEventListener('message', function(e){
+  var d = e.data; if (!d || !d.mf) return;
+  if (d.mf === 'sair') { OneSignalDeferred.push(async function(OneSignal){ try{ if (mfIniciado) await OneSignal.logout(); }catch(x){} }); mfBanner(false); return; }
+  if (d.mf !== 'sessao' || d.papel !== 'locatario') return;
+  if (!d.appId) { mfErro('Configuração', 'ONESIGNAL_APP_ID não chegou da planilha'); return; }
+  if (!d.cpf) { mfErro('Locatário', 'sem CPF cadastrado'); return; }
+  mfCpf = d.cpf;
+  if (!mfStandalone()) { mfErro('Aviso', 'abra o app pelo ícone da tela inicial para ativar'); return; }
+  var t = setTimeout(function(){ if (!mfIniciado) mfErro('Carregar OneSignal', 'demorou demais'); }, 15000);
+  OneSignalDeferred.push(async function(OneSignal){
+    try {
+      if (!mfIniciado) { await OneSignal.init({ appId: d.appId }); mfIniciado = true; }
+      clearTimeout(t);
+    } catch (x) { clearTimeout(t); mfErro('Iniciar', x); return; }
+    if (!OneSignal.Notifications.isPushSupported()) { mfErro('Aviso', 'este celular não suporta (iPhone precisa iOS 16.4+)'); return; }
+    if (OneSignal.Notifications.permission) {
+      try { await OneSignal.login(d.cpf); } catch (x) { mfErro('Vincular', x); }
+      return;
+    }
+    var adiado = 0; try { adiado = Number(localStorage.getItem('mf_notif_adiado') || 0); } catch(x) {}
+    if (Date.now() - adiado > 3 * 24 * 3600 * 1000) mfBanner('pedir');
+  });
+});
+</script>
 </body>
 </html>
