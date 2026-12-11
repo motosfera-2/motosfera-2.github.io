@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Motosfera</title>
+<meta name="description" content="App da Motosfera Motos: sua moto, pagamentos, revisão e vistoria na palma da mão.">
+<meta property="og:title" content="Motosfera Motos">
+<meta property="og:description" content="Moto por assinatura. Acesse o app da Motosfera.">
+<meta property="og:image" content="https://motosfera-2.github.io/og.png">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://motosfera-2.github.io/">
+<meta name="theme-color" content="#0c0d0e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Motosfera">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<style>
+html,body{margin:0;height:100%;background:#0c0d0e;overflow:hidden}
+iframe{position:fixed;top:env(safe-area-inset-top,0);left:0;width:100%;height:calc(100% - env(safe-area-inset-top,0px));border:0;background:#0c0d0e}
+#aviso{position:fixed;left:16px;right:16px;bottom:24px;font:14px -apple-system,sans-serif;color:#8f9396;text-align:center;display:none}
+#aviso a{color:#ff7a1a}
+</style>
+</head>
+<body>
+<iframe id="app" src="https://script.google.com/macros/s/AKfycbyXQBrc3cDm5AzQI5Kj4p8qTQRb5fVlS1jA4qumOcdk3tDNIdY_HuU521PKe77-5Mpk/exec" allow="clipboard-write; camera; geolocation" title="App Motosfera" onload="window.ok=1"></iframe>
+<div id="pdf" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:flex-end;justify-content:center;padding:16px;z-index:9" onclick="if(event.target===this)this.style.display='none'">
+  <div style="background:#16181a;border:1px solid #272a2d;border-radius:12px;padding:18px;width:100%;max-width:520px;display:flex;flex-direction:column;gap:12px;font:15px -apple-system,sans-serif;color:#eeece8">
+    <b style="font-size:18px;text-transform:uppercase;letter-spacing:.04em">CRLV pronto</b><small style="color:#8f9396"></small>
+    <a style="background:#ff7a1a;color:#140800;text-align:center;padding:14px;border-radius:9px;font-weight:600;text-decoration:none" href="#" target="_blank">Abrir / baixar PDF</a>
+    <button style="background:#212427;color:#eeece8;border:0;padding:13px;border-radius:9px;font:inherit" onclick="document.getElementById('pdf').style.display='none'">Fechar</button>
+  </div></div>
+<div id="notif" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:8;display:none;background:#16181a;border:1px solid #ff7a1a;border-radius:12px;padding:12px;font:14px -apple-system,sans-serif;color:#eeece8;box-shadow:0 6px 24px rgba(0,0,0,.5)">
+  <div style="display:flex;gap:10px;align-items:center">
+    <img src="icon-192.png" alt="" style="width:40px;height:40px;border-radius:8px">
+    <div style="flex:1"><b>Ativar notificações</b><br><span style="color:#8f9396;font-size:13px">Receba aviso de vencimento e recados da Motosfera.</span></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:10px">
+    <button id="notifNao" style="background:#212427;color:#eeece8;border:0;border-radius:9px;padding:11px;font:inherit">Agora não</button>
+    <button id="notifSim" style="background:#ff7a1a;color:#140800;border:0;border-radius:9px;padding:11px;font:inherit;font-weight:600">Ativar</button>
+  </div>
+</div>
+<div id="aviso">Não carregou? <a href="https://script.google.com/macros/s/AKfycbyXQBrc3cDm5AzQI5Kj4p8qTQRb5fVlS1jA4qumOcdk3tDNIdY_HuU521PKe77-5Mpk/exec">Abrir o app</a></div>
+<script>
+setTimeout(function(){if(!window.ok)document.getElementById('aviso').style.display='block'},15000);
+window.addEventListener('message',function(e){
+  var d=e.data; if(!d||d.mf!=='pdf') return;
+  try{ e.source.postMessage({mf:'pdf-ok'},'*'); }catch(x){}
+  var bin=atob(d.b64), u=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+  var url=URL.createObjectURL(new Blob([u],{type:'application/pdf'}));
+  var f=document.getElementById('pdf'); f.querySelector('a').href=url; f.querySelector('a').setAttribute('download',d.nome);
+  f.querySelector('small').textContent=d.nome; f.style.display='flex';
+});
+</script>
+<script>
+window.OneSignalDeferred = window.OneSignalDeferred || [];
+var mfIniciado = false, mfCpf = '';
+function mfBanner(mostrar){ document.getElementById('notif').style.display = mostrar ? 'block' : 'none'; }
+document.getElementById('notifNao').onclick = function(){ mfBanner(false); try{ localStorage.setItem('mf_notif_adiado', String(Date.now())); }catch(e){} };
+document.getElementById('notifSim').onclick = function(){
+  mfBanner(false);
+  OneSignalDeferred.push(async function(OneSignal){
+    try { await OneSignal.Notifications.requestPermission(); if (mfCpf) await OneSignal.login(mfCpf); } catch(e) {}
+  });
+};
+window.addEventListener('message', function(e){
+  var d = e.data; if (!d || !d.mf) return;
+  if (d.mf === 'sair') { OneSignalDeferred.push(async function(OneSignal){ try{ if (mfIniciado) await OneSignal.logout(); }catch(x){} }); mfBanner(false); return; }
+  if (d.mf !== 'sessao' || d.papel !== 'locatario' || !d.appId || !d.cpf) return;
+  mfCpf = d.cpf;
+  OneSignalDeferred.push(async function(OneSignal){
+    try {
+      if (!mfIniciado) { await OneSignal.init({ appId: d.appId }); mfIniciado = true; }
+      await OneSignal.login(d.cpf);
+      if (!OneSignal.Notifications.isPushSupported()) return;
+      if (OneSignal.Notifications.permission) return;
+      var adiado = 0; try { adiado = Number(localStorage.getItem('mf_notif_adiado') || 0); } catch(x) {}
+      if (Date.now() - adiado > 3 * 24 * 3600 * 1000) mfBanner(true);
+    } catch (x) {}
+  });
+});
+</script>
+</body>
+</html>
